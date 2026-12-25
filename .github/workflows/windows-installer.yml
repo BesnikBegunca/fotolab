@@ -1,0 +1,63 @@
+name: Instaluesi për Windows
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Versioni, p.sh. 1.0.0
+        required: true
+        default: 1.0.0
+
+permissions:
+  contents: write
+
+jobs:
+  installer:
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    env:
+      V: ${{ inputs.version }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - name: Ndërto laboratorin
+        working-directory: app
+        run: |
+          [[ "$V" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::Versioni duhet si 1.0.0"; exit 1; }
+          flutter create --platforms=ios,windows --org com.besnikbegunca --project-name fotolab .
+          dart run tool/setup.dart
+          flutter pub get
+          dart run flutter_launcher_icons
+          flutter test
+          flutter build windows --release --build-name "$V"
+      - name: Shto bibliotekat e Visual C++ (që të punojë në çdo kompjuter)
+        shell: pwsh
+        run: |
+          $vs = & "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath
+          $crt = Get-ChildItem "$vs\VC\Redist\MSVC\*\x64\Microsoft.VC*.CRT" -Directory | Where-Object FullName -NotMatch 'debug' | Sort-Object FullName | Select-Object -Last 1
+          foreach ($f in 'msvcp140.dll','vcruntime140.dll','vcruntime140_1.dll') { Copy-Item "$($crt.FullName)\$f" app\build\windows\x64\runner\Release -ErrorAction Stop }
+      - name: Bëj instaluesin
+        shell: pwsh
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup -y --no-progress }
+          & $iscc "/DVersion=$env:V" ci\laboratori.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+      - name: Provo instalimin dhe hapjen
+        shell: pwsh
+        run: |
+          Start-Process dist\FotoLab-Laboratori-Setup.exe -ArgumentList '/VERYSILENT','/SUPPRESSMSGBOXES','/CURRENTUSER' -Wait
+          $exe = "$env:LOCALAPPDATA\Programs\FotoLab KS\fotolab.exe"
+          if (-not (Test-Path $exe)) { throw 'Nuk u instalua' }
+          if (-not (Test-Path "$([Environment]::GetFolderPath('Desktop'))\FotoLab KS.lnk")) { throw 'Mungon ikona në desktop' }
+          $p = Start-Process $exe -PassThru
+          Start-Sleep 12
+          if ($p.HasExited) { throw "Aplikacioni u mbyll me kodin $($p.ExitCode)" }
+          "U hap: $((Get-Process -Id $p.Id).MainWindowTitle)"
+          Stop-Process -Id $p.Id
+      - name: Publiko skedarin
+        run: |
+          gh release view "v$V" >/dev/null 2>&1 || gh release create "v$V" --title "FotoLab KS Laboratori $V" --notes "Shkarko FotoLab-Laboratori-Setup.exe dhe hape."
+          gh release upload "v$V" dist/FotoLab-Laboratori-Setup.exe --clobber
