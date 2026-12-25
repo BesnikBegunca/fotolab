@@ -56,12 +56,8 @@ jobs:
           mkdir -p "$HOME/private_keys"
           printf '%s\n' "$P8" | tr -d '\r' > "$HOME/private_keys/AuthKey_${KID}.p8"
 
-      - name: Kontrollo adresën e serverit
-        env:
-          API: ${{ vars.API_URL }}
-        run: |
-          case "$API" in https://*) ;; *) echo "::error::Vendos variablën API_URL (https://...)"; exit 1;; esac
-          curl -fsS --max-time 20 "$API/health"
+      - name: Kontrollo që serveri punon
+        run: curl -fsS --retry 5 --retry-all-errors --max-time 30 https://server-production-7998f5e7.up.railway.app/health
 
       - name: Përgatit projektin iOS
         working-directory: app
@@ -74,7 +70,7 @@ jobs:
 
       - name: Ndërto (pa nënshkrim)
         working-directory: app
-        run: flutter build ios --release --no-codesign --build-name "${{ inputs.version }}" --build-number "${{ github.run_number }}" --dart-define=API=${{ vars.API_URL }}
+        run: flutter build ios --release --no-codesign --build-name "${{ inputs.version }}" --build-number "${{ github.run_number }}"
 
       - name: Arkivo (pa nënshkrim; Apple e nënshkruan te eksporti)
         working-directory: app

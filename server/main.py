@@ -138,6 +138,8 @@ async def lifespan(_: FastAPI):
         raise RuntimeError("Vendos ADMIN_EMAIL dhe ADMIN_PASSWORD (së paku 10 shenja).")
     if len(env("SECRET_KEY")) < 32:
         raise RuntimeError("Vendos SECRET_KEY (së paku 32 shenja).")
+    if any("${{" in env(k) for k in ("ADMIN_PASSWORD", "SECRET_KEY", "S3_SECRET")):
+        raise RuntimeError("Një variabël sekrete nuk u zëvendësua me vlerën e vërtetë.")
     SECRET = env("SECRET_KEY").encode()
     db = sqlite3.connect(data / "fotolab.db", check_same_thread=False, isolation_level=None)
     db.row_factory = sqlite3.Row

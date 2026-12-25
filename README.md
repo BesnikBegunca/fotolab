@@ -24,7 +24,7 @@ flutter create --platforms=ios,windows --org com.besnikbegunca --project-name fo
 dart run tool/setup.dart
 flutter pub get
 dart run flutter_launcher_icons
-flutter run -d windows
+flutter run -d windows --dart-define=API=http://localhost:8000
 ```
 
 ## Railway
@@ -50,5 +50,5 @@ Pastaj te laboratori hap **Printeri** dhe lidhe secilën madhësi me printerin e
 ## Ndërtimi në GitHub
 
 `.github/workflows/build.yml` teston serverin dhe aplikacionin, ndërton laboratorin për Windows (shkarkohet te Actions)
-dhe kontrollon që iOS ndërtohet. Vendos variablën `API_URL` te Settings, Secrets and variables, Actions, Variables.
-Për App Store duhet edhe nënshkrimi me llogarinë Apple.
+dhe kontrollon që iOS ndërtohet. `ios-testflight.yml` e nënshkruan dhe e dërgon në TestFlight. Kërkon sekretet
+`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.

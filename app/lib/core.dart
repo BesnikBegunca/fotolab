@@ -5,8 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// Adresa e serverit jepet gjatë ndërtimit: --dart-define=API=https://...
-const apiBase = String.fromEnvironment('API', defaultValue: 'http://localhost:8000');
+/// Për prova me server lokal: --dart-define=API=http://localhost:8000
+const apiBase = String.fromEnvironment('API', defaultValue: 'https://server-production-7998f5e7.up.railway.app');
 
 const sizes = ['10x15', '13x18', '20x25', 'A4'];
 
