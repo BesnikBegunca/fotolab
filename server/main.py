@@ -68,7 +68,7 @@ class S3Store:
             endpoint_url=env("S3_ENDPOINT") or None,
             aws_access_key_id=env("S3_KEY"),
             aws_secret_access_key=env("S3_SECRET"),
-            region_name=env("S3_REGION", "auto"),
+            region_name=env("S3_REGION") or "auto",
             config=Config(signature_version="s3v4"),
         )
 
@@ -429,12 +429,13 @@ def health():
 def privacy():
     import html
 
-    mail = html.escape(env("CONTACT_EMAIL") or env("ADMIN_EMAIL"))
+    mail = html.escape(env("CONTACT_EMAIL"))
+    contact = f'<p>Për pyetje ose fshirje: <a href="mailto:{mail}">{mail}</a></p>' if mail else ""
     return f"""<!doctype html><html lang="sq"><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1"><title>Privatësia, FotoLab KS</title>
 <body style="font:17px/1.6 system-ui;max-width:640px;margin:40px auto;padding:0 20px;color:#14213D">
 <h1>Privatësia</h1>
 <p>FotoLab KS mbledh vetëm fotot që zgjedh ti, emrin, telefonin dhe adresën, për ta printuar dhe dërguar porosinë.</p>
 <p>Fotot fshihen kur porosia shënohet si e dorëzuar ose anulohet. Emri, telefoni dhe adresa fshihen 180 ditë më pas.</p>
-<p>Nuk përdorim reklama dhe nuk i shesim të dhënat. Për pyetje ose fshirje: <a href="mailto:{mail}">{mail}</a></p>
+<p>Nuk përdorim reklama dhe nuk i shesim të dhënat.</p>{contact}
 </body></html>"""

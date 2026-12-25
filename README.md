@@ -1,11 +1,11 @@
 # FotoLab KS
 
 - `app/`: një projekt Flutter. Në iPhone hapet aplikacioni i klientit (dhe hyrja e dyqanit), në Windows hapet laboratori.
-- `server/`: FastAPI me SQLite për Railway. Fotot shkojnë direkt nga telefoni në Cloudflare R2.
+- `server/`: FastAPI me SQLite për Railway. Fotot shkojnë direkt nga telefoni në një Bucket.
 
 ## Provoje në kompjuterin tënd
 
-Serveri (pa R2, fotot ruhen në disk):
+Serveri (pa Bucket, fotot ruhen në disk):
 
 ```powershell
 cd server
@@ -34,13 +34,12 @@ flutter run -d windows
 3. Vendos variablat nga `server/.env.example`. `PUBLIC_URL` është adresa që të jep Railway.
 4. Vetëm një kopje (replica) e shërbimit, sepse baza është SQLite.
 
-Pa `S3_BUCKET` fotot do të ruheshin në Volume të Railway. Për përdorim real vendos R2.
+Pa `S3_BUCKET` fotot do të ruheshin në Volume të Railway. Për përdorim real vendos një Bucket.
 
-## Cloudflare R2
+## Hapësira e fotove
 
-1. Krijo një bucket privat.
-2. Krijo një API token me "Object Read & Write" vetëm për atë bucket.
-3. Vendos `S3_ENDPOINT`, `S3_BUCKET`, `S3_KEY`, `S3_SECRET` në Railway.
+Serveri punon me çdo hapësirë të tipit S3. Në Railway krijo një Bucket në të njëjtin projekt dhe lidhi
+`S3_ENDPOINT`, `S3_BUCKET`, `S3_REGION`, `S3_KEY`, `S3_SECRET` me variablat e tij. Cloudflare R2 punon njësoj.
 
 ## Printeri
 
