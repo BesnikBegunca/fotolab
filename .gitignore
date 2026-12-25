@@ -1,0 +1,9 @@
+__pycache__/
+.pytest_cache/
+.env
+data/
+build/
+.dart_tool/
+.idea/
+*.iml
+.flutter-plugins*

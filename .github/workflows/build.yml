@@ -1,0 +1,54 @@
+name: Ndërtimi
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+env:
+  API: ${{ vars.API_URL || 'http://localhost:8000' }}
+
+jobs:
+  server:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: server } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.13" }
+      - run: pip install -r requirements.txt pytest httpx "moto[s3]"
+      - run: python -m pytest -q
+
+  windows:
+    runs-on: windows-latest
+    defaults: { run: { working-directory: app, shell: bash } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create --platforms=ios,windows --org com.besnikbegunca --project-name fotolab .
+      - run: dart run tool/setup.dart
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - run: flutter build windows --release --dart-define=API=$API
+      - uses: actions/upload-artifact@v4
+        with:
+          name: FotoLab-Laboratori-Windows
+          path: app/build/windows/x64/runner/Release
+
+  ios:
+    needs: windows
+    runs-on: macos-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter create --platforms=ios,windows --org com.besnikbegunca --project-name fotolab .
+      - run: dart run tool/setup.dart
+      - run: flutter pub get
+      - run: dart run flutter_launcher_icons
+      - run: flutter build ios --release --no-codesign --dart-define=API=$API

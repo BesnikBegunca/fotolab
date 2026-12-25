@@ -1,0 +1,55 @@
+# FotoLab KS
+
+- `app/`: një projekt Flutter. Në iPhone hapet aplikacioni i klientit (dhe hyrja e dyqanit), në Windows hapet laboratori.
+- `server/`: FastAPI me SQLite për Railway. Fotot shkojnë direkt nga telefoni në Cloudflare R2.
+
+## Provoje në kompjuterin tënd
+
+Serveri (pa R2, fotot ruhen në disk):
+
+```powershell
+cd server
+pip install -r requirements.txt
+$env:ADMIN_EMAIL="..."; $env:ADMIN_PASSWORD="..."; $env:SECRET_KEY="..."
+uvicorn main:app --port 8000
+```
+
+`ADMIN_PASSWORD` duhet së paku 10 shenja, `SECRET_KEY` së paku 32.
+
+Laboratori (duhet Flutter dhe Visual Studio me "Desktop development with C++"):
+
+```powershell
+cd app
+flutter create --platforms=ios,windows --org com.besnikbegunca --project-name fotolab .
+dart run tool/setup.dart
+flutter pub get
+dart run flutter_launcher_icons
+flutter run -d windows
+```
+
+## Railway
+
+1. Shërbim i ri nga ky repo, Root Directory: `server`.
+2. Shto një Volume te `/data`. Aty ruhet baza.
+3. Vendos variablat nga `server/.env.example`. `PUBLIC_URL` është adresa që të jep Railway.
+4. Vetëm një kopje (replica) e shërbimit, sepse baza është SQLite.
+
+Pa `S3_BUCKET` fotot do të ruheshin në Volume të Railway. Për përdorim real vendos R2.
+
+## Cloudflare R2
+
+1. Krijo një bucket privat.
+2. Krijo një API token me "Object Read & Write" vetëm për atë bucket.
+3. Vendos `S3_ENDPOINT`, `S3_BUCKET`, `S3_KEY`, `S3_SECRET` në Railway.
+
+## Printeri
+
+Në Windows shtoje printerin nga një herë për secilën madhësi (p.sh. "Foto 10x15", "Foto A4") dhe te
+"Printing preferences" e secilit cakto madhësinë e letrës, llojin glossy dhe borderless.
+Pastaj te laboratori hap **Printeri** dhe lidhe secilën madhësi me printerin e vet.
+
+## Ndërtimi në GitHub
+
+`.github/workflows/build.yml` teston serverin dhe aplikacionin, ndërton laboratorin për Windows (shkarkohet te Actions)
+dhe kontrollon që iOS ndërtohet. Vendos variablën `API_URL` te Settings, Secrets and variables, Actions, Variables.
+Për App Store duhet edhe nënshkrimi me llogarinë Apple.
