@@ -125,3 +125,4 @@ def test_sweep(c):
 def test_pages(c):
     assert c.get("/health").json()["ok"]
     assert "Privatësia" in c.get("/privatesia").text
+    assert "Ndihma" in c.get("/ndihma").text

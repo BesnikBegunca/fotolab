@@ -1,7 +1,7 @@
 # Ndërton FotoLab KS për iOS në një Mac të GitHub-it dhe e dërgon në TestFlight.
 # Nis: GitHub → Actions → "iOS → TestFlight" → Run workflow.
 # Sekretet (Settings → Secrets and variables → Actions):
-#   APPLE_TEAM_ID, ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (përmbajtja e AuthKey_XXXX.p8)
+#   ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_P8 (përmbajtja e AuthKey_XXXX.p8)
 name: iOS → TestFlight
 
 on:
@@ -20,7 +20,7 @@ jobs:
     runs-on: ${{ inputs.runner || 'macos-15-intel' }}
     timeout-minutes: 60
     env:
-      TEAM: ${{ secrets.APPLE_TEAM_ID }}
+      TEAM: BZLY382S54
       KID: ${{ secrets.ASC_KEY_ID }}
       ISS: ${{ secrets.ASC_ISSUER_ID }}
     steps:

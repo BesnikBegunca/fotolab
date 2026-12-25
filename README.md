@@ -51,4 +51,4 @@ Pastaj te laboratori hap **Printeri** dhe lidhe secilën madhësi me printerin e
 
 `.github/workflows/build.yml` teston serverin dhe aplikacionin, ndërton laboratorin për Windows (shkarkohet te Actions)
 dhe kontrollon që iOS ndërtohet. `ios-testflight.yml` e nënshkruan dhe e dërgon në TestFlight. Kërkon sekretet
-`APPLE_TEAM_ID`, `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.
+`ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8`.

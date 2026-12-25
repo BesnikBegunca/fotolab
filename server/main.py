@@ -441,3 +441,19 @@ def privacy():
 <p>Fotot fshihen kur porosia shënohet si e dorëzuar ose anulohet. Emri, telefoni dhe adresa fshihen 180 ditë më pas.</p>
 <p>Nuk përdorim reklama dhe nuk i shesim të dhënat.</p>{contact}
 </body></html>"""
+
+
+@app.get("/ndihma", response_class=HTMLResponse)
+def support():
+    import html
+
+    mail = html.escape(env("CONTACT_EMAIL"))
+    contact = f'<p>Na shkruaj te <a href="mailto:{mail}">{mail}</a>.</p>' if mail else ""
+    return f"""<!doctype html><html lang="sq"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1"><title>Ndihma, FotoLab KS</title>
+<body style="font:17px/1.6 system-ui;max-width:640px;margin:40px auto;padding:0 20px;color:#14213D">
+<h1>Ndihma</h1>
+<p>Zgjidh fotot, cakto madhësinë dhe shkruaj adresën. Statusin e sheh te "Porositë e mia" në aplikacion.</p>
+<p>Për të ndryshuar ose anuluar një porosi, na trego numrin e porosisë.</p>{contact}
+<p><a href="/privatesia">Privatësia</a></p>
+</body></html>"""
