@@ -73,7 +73,7 @@ def age():
     enums = {"alcoholTobaccoOrDrugUseOrReferences", "contests", "gamblingSimulated", "gunsOrOtherWeapons", "medicalOrTreatmentInformation",
              "profanityOrCrudeHumor", "sexualContentGraphicAndNudity", "sexualContentOrNudity", "horrorOrFearThemes", "matureOrSuggestiveThemes",
              "violenceCartoonOrFantasy", "violenceRealisticProlongedGraphicOrSadistic", "violenceRealistic"}
-    skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl"}
+    skip = {"kidsAgeBand", "ageRatingOverride", "ageRatingOverrideV2", "koreaAgeRatingOverride", "developerAgeRatingInfoUrl", "gracRatingClassificationNumber"}
     print("  Pyetjet:", sorted(d["attributes"]))
     attrs = {k: ("NONE" if k in enums else False) for k in d["attributes"] if k not in skip}
     call("PATCH", f"/v1/ageRatingDeclarations/{d['id']}", {"data": {"type": "ageRatingDeclarations", "id": d["id"], "attributes": attrs}})
@@ -91,12 +91,13 @@ def price():
 def countries():
     codes = {"Kosovo": "XKS", "Albania": "ALB"}
     known = {t["id"] for t in call("GET", "/v1/territories?limit=200")["data"]}
-    ids = [codes[c] for c in COUNTRIES]
-    assert set(ids) <= known, sorted(known)
+    want = {codes[c] for c in COUNTRIES}
+    assert want <= known, sorted(known)
+    ids = sorted(known)  # Apple i kërkon të gjitha, me shenjën po ose jo
     call("POST", "/v2/appAvailabilities", {
         "data": {"type": "appAvailabilities", "attributes": {"availableInNewTerritories": False}, "relationships": {
             "app": rel("apps", app), "territoryAvailabilities": {"data": [{"type": "territoryAvailabilities", "id": f"${{{i}}}"} for i in ids]}}},
-        "included": [{"type": "territoryAvailabilities", "id": f"${{{i}}}", "attributes": {"available": True, "releaseDate": None, "preOrderEnabled": False},
+        "included": [{"type": "territoryAvailabilities", "id": f"${{{i}}}", "attributes": {"available": i in want, "releaseDate": None, "preOrderEnabled": False},
                       "relationships": {"territory": rel("territories", i)}} for i in ids]})
     return ", ".join(COUNTRIES)
 
