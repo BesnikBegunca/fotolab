@@ -272,7 +272,7 @@ class _OrderPageState extends State<OrderPage> {
     final o = order;
     return Scaffold(
       appBar: AppBar(backgroundColor: Colors.white, surfaceTintColor: Colors.white, actions: [
-        if (o != null && (o.status == 'new' || o.status == 'printing'))
+        if (o != null && const ['new', 'printing', 'ready'].contains(o.status))
           TextButton(
             onPressed: busy != null
                 ? null
@@ -360,9 +360,11 @@ class _OrderPageState extends State<OrderPage> {
                 else if (o.status == 'new')
                   PrimaryButton('Shkarko ${o.photos.length == 1 ? 'foton' : 'të ${o.photos.length} fotot'}', icon: Icons.download, onTap: _download)
                 else if (o.status == 'printing') ...[
-                  PrimaryButton('Shëno si të nisur', color: navy, onTap: () => _status('shipped')),
+                  PrimaryButton('Paketa është gati', color: navy, onTap: () => _status('ready')),
                   TextButton(onPressed: _download, child: const Text('Shkarko përsëri fotot')),
-                ] else
+                ] else if (o.status == 'ready')
+                  PrimaryButton('Shëno si të dërguar', color: navy, onTap: () => _status('shipped'))
+                else
                   PrimaryButton('U dorëzua', color: navy, onTap: () async {
                     if (await confirm(context, 'A u dorëzua porosia?', 'Fotot fshihen nga serveri që të mos zënë vend.', 'Po, u dorëzua')) await _status('delivered');
                   }),

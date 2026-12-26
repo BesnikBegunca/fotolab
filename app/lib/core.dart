@@ -53,9 +53,10 @@ String fotoCount(int n) => '$n foto';
 
 const statusText = {
   'new': 'E re',
-  'printing': 'Në printim',
-  'shipped': 'E nisur',
-  'delivered': 'E dorëzuar',
+  'printing': 'Po printohet',
+  'ready': 'Gati',
+  'shipped': 'E dërguar',
+  'delivered': 'E pranuar',
   'cancelled': 'E anuluar',
 };
 
@@ -96,6 +97,8 @@ class Order {
         city = j['city'] as String? ?? '',
         address = j['address'] as String? ?? '',
         total = j['total'] as int?,
+        purged = j['purged'] == true || j['purged'] == 1,
+        created = DateTime.fromMillisecondsSinceEpoch(((j['created'] as num? ?? 0) * 1000).round()),
         sizes = Map<String, int>.from(j['sizes'] as Map? ?? {}),
         photos = [for (final p in (j['photos'] as List? ?? [])) RemotePhoto.fromJson(p as Map<String, dynamic>)];
 
@@ -103,6 +106,8 @@ class Order {
   String status;
   final String name, phone, city, address;
   final int? total;
+  final bool purged;
+  final DateTime created;
   final Map<String, int> sizes;
   final List<RemotePhoto> photos;
 
@@ -313,7 +318,7 @@ class StatusTabs extends StatelessWidget {
   final String value;
   final List<Order> orders;
   final ValueChanged<String> onChanged;
-  static const tabs = {'new': 'Të reja', 'printing': 'Në printim', 'shipped': 'Të nisura'};
+  static const tabs = {'new': 'Të reja', 'printing': 'Në printim', 'ready': 'Gati', 'shipped': 'Dërguar'};
 
   @override
   Widget build(BuildContext context) => Container(

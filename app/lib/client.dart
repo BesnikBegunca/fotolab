@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import 'core.dart';
+import 'scenes.dart';
 import 'shop.dart';
 
 // ---------- Porosia që po përgatitet ----------
@@ -472,16 +473,16 @@ class StatusPage extends StatefulWidget {
 }
 
 class _StatusPageState extends State<StatusPage> {
-  static const steps = [('new', 'U pranua'), ('printing', 'Po printohet'), ('shipped', 'U nis me postë'), ('delivered', 'U dorëzua')];
   Map<String, dynamic>? data;
   Object? error;
+  bool busy = false;
   Timer? timer;
 
   @override
   void initState() {
     super.initState();
     _load();
-    timer = Timer.periodic(const Duration(seconds: 30), (_) => _load());
+    timer = Timer.periodic(const Duration(seconds: 12), (_) => _load());
   }
 
   @override
@@ -490,10 +491,11 @@ class _StatusPageState extends State<StatusPage> {
     super.dispose();
   }
 
-  Future<void> _load() async {
+  Future<void> _load([String method = 'GET', String path = '']) async {
     try {
-      final d = await Api.send('GET', '/orders/${widget.nr}', orderToken: widget.token) as Map<String, dynamic>;
-      if (mounted) setState(() {
+      final d = await Api.send(method, '/orders/${widget.nr}$path', orderToken: widget.token) as Map<String, dynamic>;
+      if (!mounted) return;
+      setState(() {
         data = d;
         error = null;
       });
@@ -502,66 +504,104 @@ class _StatusPageState extends State<StatusPage> {
     }
   }
 
+  Future<void> _received() async {
+    if (!await confirm(context, 'I more fotot?', 'Porosia mbyllet dhe fotot fshihen nga sistemi ynë.', 'Po, i mora')) return;
+    if (!mounted) return;
+    setState(() => busy = true);
+    await _load('POST', '/received');
+    if (mounted) setState(() => busy = false);
+  }
+
+  @override
+  Widget build(BuildContext context) => StatusView(
+        nr: widget.nr,
+        status: data?['status'] as String? ?? 'new',
+        count: data?['count'] as int?,
+        total: data?['total'] as int?,
+        error: error?.toString(),
+        onReceived: busy ? null : _received,
+        onHome: () => Navigator.popUntil(context, (r) => r.isFirst),
+      );
+}
+
+class StatusView extends StatelessWidget {
+  const StatusView({super.key, required this.nr, required this.status, this.count, this.total, this.error, this.onReceived, this.onHome});
+  final int nr;
+  final String status;
+  final int? count, total;
+  final String? error;
+  final VoidCallback? onReceived, onHome;
+
+  static const steps = [
+    ('new', 'U pranua', 'I morëm fotot e tua', 'Së shpejti fillojmë t\'i printojmë.'),
+    ('printing', 'Po printohet', 'Po i printojmë fotot', 'Në letër glossy, një nga një.'),
+    ('ready', 'Gati', 'Paketa jote është gati', 'E mbyllëm dhe pret të niset.'),
+    ('shipped', 'E dërguar', 'Fotot janë rrugës', 'Mbaje telefonin afër, të telefonojmë para se të vijmë.'),
+    ('delivered', 'E pranuar', 'Fotot janë te ti', 'Faleminderit! Shpresojmë të të pëlqejnë.'),
+  ];
+
   @override
   Widget build(BuildContext context) {
-    final status = data?['status'] as String?;
+    const light = Color(0xFFD3D9E6);
     final at = steps.indexWhere((s) => s.$1 == status);
     final cancelled = status == 'cancelled';
+    final (_, _, title, text) = at < 0 ? ('', '', cancelled ? 'Porosia u anulua' : 'Porosia jote', cancelled ? 'Fotot u fshinë nga sistemi ynë.' : '') : steps[at];
     return Scaffold(
       backgroundColor: navy,
       body: SafeArea(
-        minimum: const EdgeInsets.fromLTRB(24, 24, 24, 20),
-        child: LayoutBuilder(
-          builder: (_, box) => SingleChildScrollView(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(minHeight: box.maxHeight),
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.spaceBetween, children: [
-                Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  CircleAvatar(
-                      radius: 32, backgroundColor: orange, child: Icon(cancelled ? Icons.close : Icons.check, size: 38, color: Colors.white)),
-                  const SizedBox(height: 16),
-                  Text(cancelled ? 'Porosia u anulua' : 'I morëm fotot e tua', style: h1.copyWith(fontSize: 36, color: Colors.white)),
-                  const SizedBox(height: 12),
-                  Text('Porosia nr. ${widget.nr}${data == null ? '' : ', ${fotoCount(data!['count'] as int)}'}.',
-                      style: const TextStyle(fontSize: 17, color: Color(0xFFD3D9E6))),
-                  if (data?['total'] != null)
-                    Text('${money(data!['total'] as int)} me dërgesë', style: const TextStyle(fontSize: 17, color: Color(0xFFD3D9E6))),
-                  if (error != null)
-                    Padding(
-                        padding: const EdgeInsets.only(top: 12),
-                        child: Text('$error', style: const TextStyle(color: Color(0xFFFFE39A)))),
-                ]),
-                if (!cancelled)
-                  Container(
-                    margin: const EdgeInsets.symmetric(vertical: 24),
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 13),
-                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
-                    child: Column(children: [
-                      for (final (i, s) in steps.indexed)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 11),
-                          child: Row(children: [
-                            Icon(i <= at ? Icons.check_circle : Icons.circle_outlined,
-                                size: 30, color: i <= at ? accent : const Color(0xFFA9B2C5), semanticLabel: i <= at ? 'Kryer' : 'Në pritje'),
-                            const SizedBox(width: 14),
-                            Text(s.$2,
-                                style: TextStyle(
-                                    fontSize: 18, color: i <= at ? navy : muted, fontWeight: i == at ? FontWeight.w600 : FontWeight.w400)),
-                          ]),
-                        ),
-                    ]),
+        minimum: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+        child: Column(children: [
+          Expanded(
+            child: ListView(padding: EdgeInsets.zero, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(26),
+                child: AspectRatio(
+                  aspectRatio: 320 / 220,
+                  child: AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 500),
+                    child: StatusScene(status, key: ValueKey(status)),
                   ),
-                Column(children: [
-                  const Text('Fotot fshihen nga sistemi ynë pasi të dorëzohet porosia.',
-                      style: TextStyle(fontSize: 15, color: Color(0xFFD3D9E6))),
-                  const SizedBox(height: 14),
-                  PrimaryButton('Kthehu në fillim',
-                      color: Colors.white, fg: navy, onTap: () => Navigator.popUntil(context, (r) => r.isFirst)),
-                ]),
-              ]),
-            ),
+                ),
+              ),
+              const SizedBox(height: 20),
+              Text(title, style: h1.copyWith(fontSize: 32, color: Colors.white)),
+              const SizedBox(height: 8),
+              if (text.isNotEmpty) Text(text, style: const TextStyle(fontSize: 17, height: 1.4, color: Colors.white)),
+              const SizedBox(height: 6),
+              Text(['Nr. $nr', if (count != null) fotoCount(count!), if (total != null) money(total)].join(', '),
+                  style: const TextStyle(fontSize: 15, color: light)),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 10), child: Text(error!, style: const TextStyle(color: Color(0xFFFFE39A)))),
+              if (!cancelled)
+                Container(
+                  margin: const EdgeInsets.only(top: 20, bottom: 16),
+                  padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(22)),
+                  child: Column(children: [
+                    for (final (i, s) in steps.indexed)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 8),
+                        child: Row(children: [
+                          Icon(i <= at ? Icons.check_circle : Icons.circle_outlined,
+                              size: 28, color: i <= at ? accent : const Color(0xFFA9B2C5), semanticLabel: i <= at ? 'Kryer' : 'Në pritje'),
+                          const SizedBox(width: 14),
+                          Text(s.$2,
+                              style: TextStyle(fontSize: 17, color: i <= at ? navy : muted, fontWeight: i == at ? FontWeight.w600 : FontWeight.w400)),
+                        ]),
+                      ),
+                  ]),
+                ),
+            ]),
           ),
-        ),
+          const SizedBox(height: 10),
+          if (status == 'shipped') ...[
+            PrimaryButton('E mora porosinë', icon: Icons.check, onTap: onReceived),
+            TextButton(
+                onPressed: onHome,
+                style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
+                child: const Text('Kthehu në fillim')),
+          ] else
+            PrimaryButton('Kthehu në fillim', color: Colors.white, fg: navy, onTap: onHome),
+        ]),
       ),
     );
   }

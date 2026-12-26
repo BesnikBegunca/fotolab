@@ -67,7 +67,7 @@ def test_full_flow(c):
     assert d["sizes"] == {"10x15": 4} and len(d["photos"]) == 2 and d["phone"] == "044000000"
     if isinstance(c.main.store, c.main.LocalStore):
         assert c.get(d["photos"][0]["url"]).content == JPG
-    for s in ("printing", "shipped"):
+    for s in ("printing", "ready", "shipped"):
         c.patch("/admin/orders/1001", headers=a, json={"status": s})
         assert c.get("/orders/1001", headers=h).json()["status"] == s
     c.patch("/admin/orders/1001", headers=a, json={"status": "delivered"})
@@ -126,3 +126,19 @@ def test_pages(c):
     assert c.get("/health").json()["ok"]
     assert "Privatësia" in c.get("/privatesia").text
     assert "Ndihma" in c.get("/ndihma").text
+
+
+def test_client_confirms_receipt(c):
+    a = auth(c)
+    o = c.post("/orders", json=body()).json()
+    h = {"X-Order-Token": o["token"]}
+    url = f"/orders/{o['nr']}/received"
+    upload(c, o)
+    c.post(f"/orders/{o['nr']}/complete", headers=h)
+    assert c.post(url, headers=h).status_code == 409
+    c.patch(f"/admin/orders/{o['nr']}", headers=a, json={"status": "shipped"})
+    assert c.post(url).status_code == 404
+    assert c.post(url, headers=h).json()["status"] == "delivered"
+    assert c.post(url, headers=h).status_code == 200
+    d = c.get(f"/admin/orders/{o['nr']}", headers=a).json()
+    assert d["purged"] and d["photos"] == []

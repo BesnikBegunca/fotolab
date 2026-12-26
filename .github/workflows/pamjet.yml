@@ -1,0 +1,27 @@
+name: Pamjet për kontroll
+
+on:
+  push:
+    branches: ["zhvillim/**"]
+
+permissions:
+  contents: write
+
+jobs:
+  pamjet:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with: { channel: stable, cache: true }
+      - run: flutter pub get
+      - run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - run: flutter test
+      - name: Ruaj pamjet në degën "pamjet"
+        if: always()
+        run: |
+          mkdir -p /tmp/p && cp -r build/pamje/. /tmp/p/ || true
+          cd /tmp/p && git init -q -b pamjet && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+          echo "$GITHUB_SHA" > commit.txt && git add -A && git commit -qm "Pamjet për $GITHUB_SHA"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" pamjet

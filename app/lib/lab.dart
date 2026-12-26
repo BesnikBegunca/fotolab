@@ -8,6 +8,7 @@ import 'package:pdf/pdf.dart';
 import 'package:printing/printing.dart';
 
 import 'core.dart';
+import 'orders_table.dart';
 import 'render.dart';
 import 'shop.dart';
 
@@ -32,6 +33,16 @@ Future<Uint8List> photoBytes(RemotePhoto p) async {
   await part.rename(f.path);
   return bytes;
 }
+
+String orderFolder(int nr) {
+  final s = Platform.pathSeparator;
+  final home = Platform.environment[Platform.isWindows ? 'USERPROFILE' : 'HOME'] ?? Directory.systemTemp.path;
+  return '$home${s}Pictures${s}FotoLab$s$nr';
+}
+
+/// p.sh. 02_3kopje.jpg, që numri i kopjeve të shihet në dosje.
+String photoFileName(int index, int copies, String ext) =>
+    '${'${index + 1}'.padLeft(2, '0')}${copies > 1 ? '_${copies}kopje' : ''}.$ext';
 
 class LabGate extends StatefulWidget {
   const LabGate({super.key});
@@ -69,7 +80,8 @@ class _LabPageState extends State<LabPage> {
   ui.Image? preview;
   int previewJob = 0;
   String? error;
-  bool busy = false;
+  bool busy = false, table = true, loaded = false;
+  final downloading = <int, String>{};
   Timer? timer;
 
   RemotePhoto? get photo => order == null || order!.photos.isEmpty ? null : order!.photos[index];
@@ -102,6 +114,7 @@ class _LabPageState extends State<LabPage> {
       final o = await Api.orders();
       if (mounted) setState(() {
           orders = o;
+          loaded = true;
           error = null;
         });
     } on ApiError catch (e) {
@@ -193,8 +206,8 @@ class _LabPageState extends State<LabPage> {
     if (!mounted) return;
     setState(() {});
     if (done == true && o.photos.every((p) => edits[p.id]!.printed)) {
-      if (await confirm(context, 'Porosia ${o.nr} u printua', 'Kontrollo fotot. A është gati për postë?', 'Gati për postë')) {
-        await _status('shipped');
+      if (await confirm(context, 'Porosia ${o.nr} u printua', 'Kontrollo fotot. A është gati paketa?', 'Paketa është gati')) {
+        await _status('ready');
         return;
       }
     }
@@ -216,6 +229,80 @@ class _LabPageState extends State<LabPage> {
     }
   }
 
+  /// Ndërron statusin nga tabela. Klienti e sheh në telefon brenda pak sekondash.
+  Future<void> _change(Order o, String s) async {
+    if (s == o.status) return;
+    if (s == 'delivered' &&
+        !await confirm(context, 'A e pranoi klienti porosinë ${o.nr}?', 'Fotot fshihen nga serveri që të mos zënë vend.', 'Po, e pranoi')) {
+      return;
+    }
+    if (!mounted) return;
+    if (s == 'cancelled' && !await confirm(context, 'Ta anulojmë porosinë ${o.nr}?', 'Fotot fshihen dhe nuk kthehen më.', 'Anuloje')) return;
+    final before = o.status;
+    setState(() => o.status = s);
+    try {
+      await Api.setStatus(o.nr, s);
+      if (!mounted) return;
+      if (order?.nr == o.nr) {
+        final gone = s == 'delivered' || s == 'cancelled';
+        setState(() {
+          order!.status = s;
+          if (gone) {
+            _dropImages();
+            order = null;
+          }
+        });
+        if (gone) await clearCache();
+      }
+      await _load();
+    } on ApiError catch (e) {
+      if (!mounted) return;
+      setState(() => o.status = before);
+      toast(context, e);
+    }
+  }
+
+  /// Shkarkon fotot te Pictures/FotoLab/<porosia>/<madhësia> dhe e hap dosjen.
+  Future<void> _download(Order row) async {
+    if (downloading.containsKey(row.nr)) return;
+    setState(() => downloading[row.nr] = 'Po shkarkohet');
+    try {
+      final o = await Api.order(row.nr);
+      final dir = Directory(orderFolder(row.nr));
+      for (final (i, p) in o.photos.indexed) {
+        if (!mounted) return;
+        setState(() => downloading[row.nr] = '${i + 1} nga ${o.photos.length}');
+        final sub = Directory('${dir.path}${Platform.pathSeparator}${p.size}');
+        await sub.create(recursive: true);
+        await File('${sub.path}${Platform.pathSeparator}${photoFileName(i, p.copies, p.ext)}').writeAsBytes(await Api.download(p.url));
+      }
+      if (!mounted) return;
+      toast(context, 'Fotot janë te ${dir.path}');
+      await Process.start(Platform.isWindows ? 'explorer.exe' : 'open', [dir.path], mode: ProcessStartMode.detached);
+    } on ApiError catch (e) {
+      if (mounted) toast(context, e);
+    } on IOException {
+      if (mounted) toast(context, 'Fotot nuk u ruajtën. Kontrollo hapësirën në disk.');
+    } finally {
+      if (mounted) setState(() => downloading.remove(row.nr));
+    }
+  }
+
+  Widget _tab(String label, bool isTable) => Semantics(
+        selected: table == isTable,
+        child: TextButton(
+          onPressed: () => setState(() => table = isTable),
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 44),
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            backgroundColor: table == isTable ? Colors.white : Colors.transparent,
+            foregroundColor: table == isTable ? navy : Colors.white,
+            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+          child: Text(label, style: const TextStyle(fontFamily: 'Inter', fontSize: 16, fontWeight: FontWeight.w600)),
+        ),
+      );
+
   @override
   Widget build(BuildContext context) => Scaffold(
         body: Column(children: [
@@ -227,6 +314,10 @@ class _LabPageState extends State<LabPage> {
               Image.asset('assets/logo_light.png', width: 34, excludeFromSemantics: true),
               const SizedBox(width: 10),
               Text('FotoLab KS', style: h1.copyWith(fontSize: 21, color: Colors.white)),
+              const SizedBox(width: 32),
+              _tab('Porositë', true),
+              const SizedBox(width: 6),
+              _tab('Laboratori', false),
               const Spacer(),
               for (final (label, icon, tap) in [
                 ('Çmimet', Icons.sell_outlined, () => showDialog<void>(context: context, builder: (_) => const PricesDialog())),
@@ -249,11 +340,27 @@ class _LabPageState extends State<LabPage> {
             ]),
           ),
           Expanded(
-            child: Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-              _orderList(),
-              Expanded(child: _center()),
-              if (order != null) _panel(),
-            ]),
+            child: table
+                ? OrdersTable(
+                    orders: orders,
+                    loading: !loaded && error == null,
+                    error: error,
+                    downloading: downloading,
+                    onStatus: _change,
+                    onDownload: _download,
+                    onOpen: (o) {
+                      setState(() {
+                        table = false;
+                        tab = o.status;
+                      });
+                      _open(o.nr);
+                    },
+                  )
+                : Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    _orderList(),
+                    Expanded(child: _center()),
+                    if (order != null) _panel(),
+                  ]),
           ),
         ]),
       );
@@ -261,7 +368,7 @@ class _LabPageState extends State<LabPage> {
   Widget _orderList() {
     final rows = orders.where((o) => o.status == tab).toList();
     return Container(
-      width: 300,
+      width: 340,
       decoration: const BoxDecoration(border: Border(right: BorderSide(color: line))),
       child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
         Padding(padding: const EdgeInsets.all(12), child: StatusTabs(value: tab, orders: orders, onChanged: (v) => setState(() => tab = v))),
@@ -431,7 +538,8 @@ class _LabPageState extends State<LabPage> {
           child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
             if (p != null && o.status != 'shipped') PrimaryButton('Printo porosinë', onTap: () => _print(o.photos)),
             if (p != null) ...[const SizedBox(height: 10), SoftButton('Vetëm këtë foto', onTap: () => _print([p]))],
-            if (o.status == 'printing') TextButton(onPressed: () => _status('shipped'), child: const Text('Gati për postë')),
+            if (o.status == 'printing') TextButton(onPressed: () => _status('ready'), child: const Text('Paketa është gati')),
+            if (o.status == 'ready') TextButton(onPressed: () => _status('shipped'), child: const Text('Shëno si të dërguar')),
             if (o.status == 'shipped') ...[
               const SizedBox(height: 10),
               PrimaryButton('U dorëzua', color: navy, onTap: () async {

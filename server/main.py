@@ -26,7 +26,7 @@ SIZES = ("10x15", "13x18", "20x25", "A4")
 TYPES = {"image/jpeg": "jpg", "image/png": "png"}
 MAX_PHOTO = 30 * 1024 * 1024
 DAY = 86400
-Status = Literal["new", "printing", "shipped", "delivered", "cancelled"]
+Status = Literal["new", "printing", "ready", "shipped", "delivered", "cancelled"]
 
 
 def env(name: str, default: str = "") -> str:
@@ -345,6 +345,18 @@ def read(nr: int, x_order_token: str = Header("")):
     return client_view(own(nr, x_order_token))
 
 
+@app.post("/orders/{nr}/received")
+def received(nr: int, x_order_token: str = Header("")):
+    """Klienti konfirmon që i mori fotot. Vlen vetëm pasi porosia është dërguar."""
+    o = own(nr, x_order_token)
+    if o["status"] == "shipped":
+        q("UPDATE orders SET status='delivered', updated=? WHERE nr=? AND status='shipped'", time.time(), nr)
+        purge(nr)
+    elif o["status"] != "delivered":
+        raise HTTPException(409, "Porosia ende nuk është dërguar.")
+    return client_view(own(nr, x_order_token))
+
+
 # ---------- Porositë e dyqanit ----------
 def admin_view(o: sqlite3.Row) -> dict:
     r = q("SELECT size, SUM(copies) n FROM photos WHERE nr=? GROUP BY size", o["nr"])
@@ -354,7 +366,7 @@ def admin_view(o: sqlite3.Row) -> dict:
 
 @app.get("/admin/orders", dependencies=[Depends(admin)])
 def admin_list():
-    active = q("SELECT * FROM orders WHERE status IN ('new','printing','shipped') ORDER BY nr DESC")
+    active = q("SELECT * FROM orders WHERE status IN ('new','printing','ready','shipped') ORDER BY nr DESC")
     old = q("SELECT * FROM orders WHERE status IN ('delivered','cancelled') ORDER BY nr DESC LIMIT 100")
     return [admin_view(o) for o in [*active, *old]]
 
