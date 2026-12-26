@@ -58,7 +58,7 @@ class _OrdersTableState extends State<OrdersTable> {
           style: TextButton.styleFrom(
             minimumSize: const Size(0, 44),
             padding: const EdgeInsets.symmetric(horizontal: 14),
-            backgroundColor: on ? navy : soft,
+            backgroundColor: on ? navy : Colors.white,
             foregroundColor: on ? Colors.white : navy,
             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
           ),
@@ -116,10 +116,10 @@ class _OrdersTableState extends State<OrdersTable> {
           Text(o.name, style: strong, overflow: TextOverflow.ellipsis),
           SelectableText(o.phone, style: small),
         ]),
-        SelectableText('${o.address}\n${o.city}', style: small, maxLines: 3),
+        Column(crossAxisAlignment: CrossAxisAlignment.start, children: [SelectableText(o.address, style: small), Text(o.city, style: small)]),
         Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Text(fotoCount(o.count), style: strong),
-          Text([for (final s in sizes) if (o.sizes[s] != null) '${o.sizes[s]} × $s'].join(', '), style: small),
+          Text([for (final s in sizes) if (o.sizes[s] != null) '${o.sizes[s]}\u00A0×\u00A0$s'].join(', '), style: small),
         ]),
         Text(o.total == null ? 'Pa çmim' : money(o.total), style: strong.copyWith(fontWeight: FontWeight.w500)),
         _status(o),

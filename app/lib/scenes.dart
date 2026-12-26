@@ -128,7 +128,9 @@ class ScenePainter extends CustomPainter {
       (Color(0xFFF6E3B0), Color(0xFFFFFFFF), Color(0xFF7FA650), Color(0xFF2F6B4F)),
     ][kind % 3];
     c.drawRect(const Rect.fromLTWH(0, 0, 100, 100), _p(sky));
-    c.drawCircle(Offset(kind == 1 ? 40 : 72, 30), 11, _p(sun));
+    // Dielli mbetet i rrumbullakët edhe kur fotoja është më e gjatë se e gjerë.
+    final sr = min(r.width, r.height) * 0.12;
+    c.drawOval(Rect.fromCenter(center: Offset(kind == 1 ? 40 : 72, 30), width: sr * 200 / r.width, height: sr * 200 / r.height), _p(sun));
     c.drawPath(Path()..addPolygon(const [Offset(0, 72), Offset(30, 34), Offset(52, 62), Offset(70, 46), Offset(100, 76), Offset(100, 100), Offset(0, 100)], true), _p(back));
     c.drawPath(
         Path()
