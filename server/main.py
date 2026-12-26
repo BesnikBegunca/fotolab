@@ -204,18 +204,21 @@ def limit(key: str, n: int, seconds: int):
 
 
 # ---------- Hyrja e dyqanit ----------
-def make_token() -> str:
-    body = base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 30 * DAY}).encode()).decode()
+def make_token(role: str = "owner") -> str:
+    body = base64.urlsafe_b64encode(json.dumps({"exp": time.time() + 30 * DAY, "role": role}).encode()).decode()
     return f"{body}.{sign('admin:' + env('ADMIN_PASSWORD') + body)}"
 
 
-def admin(authorization: str = Header("")):
+def admin(authorization: str = Header("")) -> bool:
+    """Kontrollon sesionin. Kthen True kur është demo, që s'sheh kurrë porosi të vërteta."""
     body, _, sig = authorization.removeprefix("Bearer ").partition(".")
     good = sign("admin:" + env("ADMIN_PASSWORD") + body)
     if not sig or not hmac.compare_digest(sig.encode(), good.encode()):
         raise HTTPException(401, "Hyr përsëri.")
-    if json.loads(base64.urlsafe_b64decode(body))["exp"] < time.time():
+    data = json.loads(base64.urlsafe_b64decode(body))
+    if data["exp"] < time.time():
         raise HTTPException(401, "Hyr përsëri.")
+    return data.get("role", "owner") != "owner"
 
 
 class Login(BaseModel):
@@ -231,6 +234,41 @@ def login(b: Login, req: Request):
     if not (ok_mail and ok_pass):
         raise HTTPException(401, "Email-i ose fjalëkalimi nuk është i saktë.")
     return {"token": make_token()}
+
+
+# ---------- Demo: porosi të shpikura, pa bazën dhe pa fotot e klientëve ----------
+DEMO = {
+    903: ("new", [("10x15", 2), ("13x18", 1), ("A4", 1)]),
+    902: ("printing", [("10x15", 1), ("10x15", 3)]),
+    901: ("shipped", [("A4", 1)]),
+}
+
+
+def demo_view(nr: int, photos_from: str | None = None) -> dict:
+    if nr not in DEMO:
+        raise HTTPException(404, "Porosia nuk u gjet.")
+    status, items = DEMO[nr]
+    sizes: dict[str, int] = {}
+    for s, n in items:
+        sizes[s] = sizes.get(s, 0) + n
+    d = {"nr": nr, "status": status, "name": "Klient Demo", "phone": "000000", "city": "Prishtinë", "address": "Adresa demo 1",
+         "total": None, "created": time.time() - (904 - nr) * 7200, "purged": 0, "sizes": sizes}
+    if photos_from is not None:
+        d["photos"] = [{"id": f"demo{nr}x{i}", "size": s, "copies": n, "ext": "jpg", "url": f"{photos_from}/demo/{i % 3 + 1}.jpg"}
+                       for i, (s, n) in enumerate(items)]
+    return d
+
+
+@app.post("/admin/demo")
+def demo_login():
+    return {"token": make_token("demo")}
+
+
+@app.get("/demo/{n}.jpg")
+def demo_photo(n: int):
+    if n not in (1, 2, 3):
+        raise HTTPException(404)
+    return FileResponse(Path(__file__).parent / "demo" / f"{n}.jpg")
 
 
 # ---------- Çmimet (në centë; null = ende pa çmim) ----------
@@ -252,12 +290,14 @@ def prices():
     return get_prices()
 
 
-@app.put("/admin/prices", dependencies=[Depends(admin)])
-def set_prices(b: Prices):
+@app.put("/admin/prices")
+def set_prices(b: Prices, demo: bool = Depends(admin)):
     values = [*b.sizes.values(), b.delivery]
     if any(v is not None and not 0 <= v <= 100000 for v in values):
         raise HTTPException(422, "Çmim i pavlefshëm.")
     data = {"sizes": {s: b.sizes.get(s) for s in SIZES}, "delivery": b.delivery}
+    if demo:
+        return data
     q("INSERT INTO settings(k,v) VALUES('prices',?) ON CONFLICT(k) DO UPDATE SET v=excluded.v", json.dumps(data))
     return data
 
@@ -364,8 +404,10 @@ def admin_view(o: sqlite3.Row) -> dict:
     return {**{k: o[k] for k in keys}, "sizes": {x["size"]: x["n"] for x in r}}
 
 
-@app.get("/admin/orders", dependencies=[Depends(admin)])
-def admin_list():
+@app.get("/admin/orders")
+def admin_list(demo: bool = Depends(admin)):
+    if demo:
+        return [demo_view(n) for n in DEMO]
     active = q("SELECT * FROM orders WHERE status IN ('new','printing','ready','shipped') ORDER BY nr DESC")
     old = q("SELECT * FROM orders WHERE status IN ('delivered','cancelled') ORDER BY nr DESC LIMIT 100")
     return [admin_view(o) for o in [*active, *old]]
@@ -378,8 +420,10 @@ def find(nr: int) -> sqlite3.Row:
     return r[0]
 
 
-@app.get("/admin/orders/{nr}", dependencies=[Depends(admin)])
-def admin_read(nr: int, req: Request):
+@app.get("/admin/orders/{nr}")
+def admin_read(nr: int, req: Request, demo: bool = Depends(admin)):
+    if demo:
+        return demo_view(nr, base_url(req))
     o = find(nr)
     photos = [] if o["purged"] else [
         {"id": r["id"], "size": r["size"], "copies": r["copies"], "ext": TYPES[r["ctype"]],
@@ -392,8 +436,10 @@ class StatusIn(BaseModel):
     status: Status
 
 
-@app.patch("/admin/orders/{nr}", dependencies=[Depends(admin)])
-def admin_status(nr: int, b: StatusIn):
+@app.patch("/admin/orders/{nr}")
+def admin_status(nr: int, b: StatusIn, demo: bool = Depends(admin)):
+    if demo:
+        return {**demo_view(nr), "status": b.status}
     o = find(nr)
     if o["purged"] and b.status not in ("delivered", "cancelled"):
         raise HTTPException(409, "Fotot e kësaj porosie janë fshirë.")

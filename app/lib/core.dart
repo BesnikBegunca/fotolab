@@ -169,6 +169,12 @@ class Api {
     await prefs.setString('admin', r['token'] as String);
   }
 
+  /// Porosi të shpikura, për ta parë dyqanin pa llogari.
+  static Future<void> demo() async {
+    final r = await send('POST', '/admin/demo');
+    await prefs.setString('admin', r['token'] as String);
+  }
+
   static Future<void> logout() => prefs.remove('admin');
 
   static Future<List<Order>> orders() async =>

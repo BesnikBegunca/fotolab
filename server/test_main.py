@@ -142,3 +142,23 @@ def test_client_confirms_receipt(c):
     assert c.post(url, headers=h).status_code == 200
     d = c.get(f"/admin/orders/{o['nr']}", headers=a).json()
     assert d["purged"] and d["photos"] == []
+
+
+def test_demo_never_touches_real_orders(c):
+    real = auth(c)
+    o = c.post("/orders", json=body()).json()
+    upload(c, o)
+    c.post(f"/orders/{o['nr']}/complete", headers={"X-Order-Token": o["token"]})
+    d = {"Authorization": "Bearer " + c.post("/admin/demo").json()["token"]}
+    assert {x["name"] for x in c.get("/admin/orders", headers=d).json()} == {"Klient Demo"}
+    assert c.get(f"/admin/orders/{o['nr']}", headers=d).status_code == 404
+    assert c.patch(f"/admin/orders/{o['nr']}", headers=d, json={"status": "cancelled"}).status_code == 404
+    c.put("/admin/prices", headers=d, json={"sizes": {"10x15": 1}, "delivery": 1})
+    assert c.get("/prices").json()["delivery"] is None
+    assert c.get("/admin/orders/1001", headers=real).json()["status"] == "new"
+    p = c.get("/admin/orders/903", headers=d).json()["photos"][0]["url"]
+    assert c.get(p).content[:2] == b"\xff\xd8"
+    body64, sig = d["Authorization"][7:].split(".")
+    import base64, json
+    fake = base64.urlsafe_b64encode(json.dumps({**json.loads(base64.urlsafe_b64decode(body64)), "role": "owner"}).encode()).decode()
+    assert c.get("/admin/orders", headers={"Authorization": f"Bearer {fake}.{sig}"}).status_code == 401

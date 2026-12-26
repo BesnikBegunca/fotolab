@@ -40,14 +40,14 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _go() async {
+  Future<void> _go({bool demo = false}) async {
     if (busy) return;
     setState(() {
       busy = true;
       error = null;
     });
     try {
-      await Api.login(email.text.trim(), password.text);
+      await (demo ? Api.demo() : Api.login(email.text.trim(), password.text));
       if (mounted) widget.onDone();
     } on ApiError catch (e) {
       if (mounted) setState(() {
@@ -95,6 +95,12 @@ class _LoginPageState extends State<LoginPage> {
                         padding: const EdgeInsets.only(bottom: 16),
                         child: Text(error!, style: const TextStyle(color: Color(0xFFFFE39A)))),
                   PrimaryButton(busy ? 'Po hyn' : 'Hyr', onTap: busy ? null : _go),
+                  const SizedBox(height: 6),
+                  TextButton(
+                    onPressed: busy ? null : () => _go(demo: true),
+                    style: TextButton.styleFrom(foregroundColor: Colors.white, minimumSize: const Size(0, 48)),
+                    child: const Text('Shiko demon'),
+                  ),
                 ]),
               ),
             ),

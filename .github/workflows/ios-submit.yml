@@ -1,0 +1,34 @@
+name: App Store, përgatit ose dërgo
+
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        type: choice
+        options: [prepare, submit]
+        default: prepare
+      build:
+        description: Numri i build-it (bosh = më i riu)
+        required: false
+
+jobs:
+  asc:
+    runs-on: ubuntu-latest
+    env:
+      KID: ${{ secrets.ASC_KEY_ID }}
+      ISS: ${{ secrets.ASC_ISSUER_ID }}
+      MODE: ${{ inputs.mode }}
+      BUILD: ${{ inputs.build }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Vendos çelësin
+        env:
+          P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          mkdir -p ~/private_keys
+          KID=$(echo "$KID" | tr -d '[:space:]')
+          printf '%s' "$P8" > ~/private_keys/AuthKey_$KID.p8
+      - run: pip install -q "pyjwt[crypto]"
+      - run: python ci/asc_submit.py
+      - if: always()
+        run: rm -rf ~/private_keys
